@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f3d2e">
+<link rel="manifest" href="manifest.json">
+<title>Grâce</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#0b2a20;color:#f2efe4;padding-bottom:70px}
+header{background:#0f3d2e;padding:14px 16px;border-bottom:2px solid #d4af37;display:flex;justify-content:space-between;align-items:center}
+header h1{margin:0;font-size:22px;color:#d4af37}
+#etat{font-size:12px;padding:4px 8px;border-radius:10px;background:#444}
+.banniere{background:#16503c;font-size:12px;padding:8px 16px;text-align:center}
+section{display:none;padding:14px}
+section.actif{display:block}
+.carte{background:#12483a;border:1px solid #1f6b54;border-radius:12px;padding:12px;margin-bottom:12px}
+.carte h3{margin:0 0 6px;color:#d4af37}
+.verdict{display:inline-block;padding:3px 10px;border-radius:10px;font-weight:bold;font-size:13px;color:#000}
+.trader{background:#4caf50}.prudence{background:#ff9800}.stop{background:#e53935;color:#fff}
+.raison{font-size:13px;margin-top:6px;opacity:.9}
+svg{width:100%;height:60px;margin-top:6px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0f3d2e;border-top:2px solid #d4af37}
+nav button{flex:1;padding:12px 2px;background:none;border:none;color:#f2efe4;font-size:12px}
+nav button.actif{color:#d4af37;font-weight:bold}
+details{background:#12483a;border-radius:10px;padding:10px;margin-bottom:8px}
+summary{font-weight:bold;color:#d4af37}
+.actu .sous{font-size:13px;color:#d4af37;margin-top:4px}
+.petit{font-size:12px;opacity:.8}
+button.maj{background:#d4af37;border:none;padding:10px 16px;border-radius:8px;font-weight:bold;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header><h1>Grâce</h1><span id="etat">Chargement...</span></header>
+<div class="banniere">Indications, pas des conseils financiers. Personne ne prédit le marché.</div>
+
+<section id="s-aujourdhui" class="actif">
+<button class="maj" onclick="tout()">Actualiser</button>
+<p class="petit">Taux quotidiens, pas du temps réel. Pour le temps réel, utilise MT4. Heures en heure de Libreville.</p>
+<div id="cartes"></div>
+</section>
+
+<section id="s-actus"><div id="actus">Chargement...</div></section>
+<section id="s-calendrier"><div id="calendrier">Chargement...</div></section>
+
+<section id="s-formation">
+<details><summary>Les bases du Forex</summary><p>Le Forex, c'est l'échange de devises. Une paire comme EURUSD dit combien de dollars coûte un euro. Si le prix monte, on dit que l'euro se renforce face au dollar.</p></details>
+<details><summary>Gérer son risque</summary><p>Ne risque jamais plus qu'une petite somme par trade. Avec 150 dollars, 1 dollar par trade est prudent. Utilise toujours un stop loss.</p></details>
+<details><summary>Lire une tendance</summary><p>Quand la moyenne rapide passe au-dessus de la moyenne lente, la tendance est plutôt haussière. Dans l'autre sens, elle est baissière. Si les deux sont collées, il n'y a pas de direction claire.</p></details>
+<details><summary>Les annonces économiques</summary><p>Une décision de taux ou les chiffres de l'emploi américain font bouger les prix très vite. Les pros évitent de trader juste avant.</p></details>
+<details><summary>Pourquoi le spread compte</summary><p>Le spread est l'écart entre prix d'achat et de vente. C'est un coût caché. S'il est trop large, le trade part déjà perdant.</p></details>
+</section>
+
+<section id="s-aide">
+<details><summary>Installer Grâce sur le téléphone</summary><p>Ouvre l'adresse de l'application dans Chrome, ouvre le menu, puis « Ajouter à l'écran d'accueil ».</p></details>
+<details><summary>Installer le robot dans MT4</summary><p>Dans MT4, F4 ouvre MetaEditor. Nouveau, Expert Advisor, colle le code, F7 pour compiler. Glisse le robot sur EURUSD en M5 et active le bouton Auto Trading.</p></details>
+<details><summary>Le robot ne trade pas</summary><p>Vérifie: bouton Auto Trading allumé, paire EURUSD, période M5, spread pas trop haut, plafond journalier pas atteint, et l'onglet Experts pour les messages.</p></details>
+<details><summary>Erreur 130</summary><p>Le stop est trop proche du prix pour ton courtier. Le robot v3 contrôle déjà la distance minimale. Si l'erreur revient, augmente le multiplicateur du stop.</p></details>
+<details><summary>Erreur de compilation</summary><p>Copie exactement le message affiché en bas de MetaEditor et envoie-le moi, je corrige.</p></details>
+</section>
+
+<nav>
+<button class="actif" onclick="onglet('aujourdhui',this)">Aujourd'hui</button>
+<button onclick="onglet('actus',this)">Actus</button>
+<button onclick="onglet('calendrier',this)">Calendrier</button>
+<button onclick="onglet('formation',this)">Formation</button>
+<button onclick="onglet('aide',this)">Aide</button>
+</nav>
+
+<script>
+function onglet(n,b){document.querySelectorAll('section').forEach(s=>s.classList.remove('actif'));document.getElementById('s-'+n).classList.add('actif');document.querySelectorAll('nav button').forEach(x=>x.classList.remove('actif'));b.classList.add('actif');}
+
+const PAIRES=['EURUSD','GBPUSD','USDJPY','AUDUSD'];
+
+function dateIl(n){const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10);}
+
+async function taux(date){
+  const r=await fetch('https://open-rates.currencyfreaks.com/rates?base=EUR&date='+date);
+  if(!r.ok)throw new Error('taux');
+  const j=await r.json();
+  return j.rates||j;
+}
+
+function valeurPaire(p,t){
+  const e=k=>parseFloat(t[k]);
+  if(p==='EURUSD')return e('USD');
+  if(p==='GBPUSD')return e('USD')/e('GBP');
+  if(p==='USDJPY')return e('JPY')/e('USD');
+  if(p==='AUDUSD')return e('USD')/e('AUD');
+}
+
+function mm(a,n){const o=[];for(let i=0;i<a.length;i++){if(i<n-1){o.push(null);continue;}let s=0;for(let k=i-n+1;k<=i;k++)s+=a[k];o.push(s/n);}return o;}
+
+function analyse(serie,annonceProche){
+  const r=mm(serie,8),l=mm(serie,21);
+  const i=serie.length-1;
+  const ecart=(r[i]-l[i])/l[i]*100;
+  const force=Math.min(100,Math.round(Math.abs(ecart)*400));
+  let tend='sans direction',verdict='prudence',raison='';
+  if(force<25){tend='sans direction';verdict='stop';raison='Les moyennes sont collées, pas de direction claire. Mieux vaut ne pas toucher.';}
+  else if(ecart>0){tend='haussière';verdict='trader';raison='Moyenne rapide au-dessus de la lente: tendance haussière, force '+force+'%.';}
+  else{tend='baissière';verdict='trader';raison='Moyenne rapide sous la lente: tendance baissière, force '+force+'%.';}
+  if(force>=25&&force<50)verdict='prudence';
+  if(annonceProche){verdict='stop';raison+=' Annonce importante dans moins de 2 heures: ne pas toucher.';}
+  return{tend,force,verdict,raison};
+}
+
+function courbe(s){
+  const mn=Math.min(...s),mx=Math.max(...s);
+  const pts=s.map((v,i)=>(i/(s.length-1)*300)+','+(55-(v-mn)/(mx-mn||1)*50)).join(' ');
+  return '<svg viewBox="0 0 300 60"><polyline fill="none" stroke="#d4af37" stroke-width="2" points="'+pts+'"/></svg>';
+}
+
+let annonces=[];
+
+function annonceProche(p){
+  const devs={EURUSD:['EUR','USD'],GBPUSD:['GBP','USD'],USDJPY:['USD','JPY'],AUDUSD:['AUD','USD']}[p];
+  const now=Date.now();
+  return annonces.some(a=>devs.includes(a.country)&&a.impact==='High'&&Math.abs(new Date(a.date).getTime()-now)<2*3600*1000);
+}
+
+async function chargeTaux(){
+  const jours=[];
+  for(let i=30;i>=1;i--)jours.push(dateIl(i));
+  const res=await Promise.all(jours.map(d=>taux(d).catch(()=>null)));
+  const ok=res.filter(x=>x);
+  if(ok.length<22)throw new Error('pas assez de données');
+  let html='';
+  for(const p of PAIRES){
+    const serie=ok.map(t=>valeurPaire(p,t)).filter(v=>isFinite(v));
+    const a=analyse(serie,annonceProche(p));
+    const lib={trader:'Trader',prudence:'Prudence',stop:'Ne pas toucher'}[a.verdict];
+    html+='<div class="carte"><h3>'+p+'</h3><span class="verdict '+a.verdict+'">'+lib+'</span> <span>Tendance '+a.tend+' ('+a.force+'%)</span>'+courbe(serie)+'<div class="raison">'+a.raison+'</div></div>';
+  }
+  document.getElementById('cartes').innerHTML=html;
+}
+
+function exemple(){
+  const s=[1.08,1.081,1.083,1.082,1.085,1.087,1.086,1.089,1.09,1.092,1.091,1.094,1.095,1.097,1.096,1.099,1.1,1.102,1.101,1.104,1.105,1.107,1.106,1.109,1.11,1.112,1.111,1.114,1.115,1.117];
+  const a=analyse(s,false);
+  document.getElementById('cartes').innerHTML='<div class="carte"><h3>EURUSD (exemple)</h3><span class="verdict trader">Trader</span> <span>Tendance '+a.tend+' ('+a.force+'%)</span>'+courbe(s)+'<div class="raison">Données d\'exemple: la connexion aux taux a échoué.</div></div>';
+}
+
+function lecon(t){
+  const m=t.toLowerCase();
+  if(/rate|taux|fed|bce|ecb|boj|bank/.test(m))return['Les taux directeurs bougent les devises. Un taux plus haut renforce souvent la monnaie.','Fort'];
+  if(/inflation|cpi|prix/.test(m))return['L\'inflation influence les décisions des banques centrales, donc les devises.','Moyen'];
+  if(/job|emploi|payroll|unemployment/.test(m))return['L\'emploi américain fait souvent bouger le dollar très vite.','Fort'];
+  if(/oil|pétrole|petrole|crude/.test(m))return['Le pétrole peut peser sur les devises liées aux matières premières.','Moyen'];
+  return['Actualité générale: impact limité sur les paires.','Faible'];
+}
+
+async function chargeActus(){
+  const flux='https://feeds.bbci.co.uk/news/business/rss.xml';
+  const r=await fetch('https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(flux));
+  if(!r.ok)throw new Error('actus');
+  const j=await r.json();
+  document.getElementById('actus').innerHTML=j.items.slice(0,12).map(it=>{
+    const [txt,imp]=lecon(it.title);
+    return '<div class="carte actu"><b>'+it.title+'</b><div class="petit">'+new Date(it.pubDate).toLocaleString('fr-FR')+'</div><div class="sous">Ce que ça change pour le trading ('+imp+'): '+txt+'</div></div>';
+  }).join('');
+}
+
+async function chargeCalendrier(){
+  const r=await fetch('https://nfs.faireconomy.media/ff_calendar_thisweek.json');
+  if(!r.ok)throw new Error('calendrier');
+  annonces=await r.json();
+  const fmt=new Intl.DateTimeFormat('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit',timeZone:'Africa/Libreville'});
+  document.getElementById('calendrier').innerHTML=annonces.filter(a=>a.impact==='High'||a.impact==='Medium').slice(0,40).map(a=>'<div class="carte"><b>'+a.title+'</b> ('+a.country+')<div class="petit">'+fmt.format(new Date(a.date))+' - impact '+(a.impact==='High'?'fort':'moyen')+'</div></div>').join('');
+}
+
+async function tout(){
+  const etat=document.getElementById('etat');
+  etat.textContent='Chargement...';
+  await chargeCalendrier().catch(()=>{document.getElementById('calendrier').textContent='Calendrier indisponible pour le moment.';});
+  await chargeActus().catch(()=>{document.getElementById('actus').textContent='Actus indisponibles pour le moment.';});
+  try{await chargeTaux();etat.textContent='Données en direct';etat.style.background='#2e7d32';}
+  catch(e){exemple();etat.textContent='Mode exemple';etat.style.background='#b26a00';}
+}
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+tout();
+</script>
+</body>
+</html>
